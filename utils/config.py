@@ -35,7 +35,7 @@ class SpotifySecrets(Singleton):
 
     @classmethod
     def create(cls):
-        load_dotenv()
+        load_dotenv(PROJECT_DIR / ".env")
         values = {
             "client_id": os.getenv("SPOTIFY_CLIENT_ID"),
             "client_secret": os.getenv("SPOTIFY_CLIENT_SECRET"),
@@ -60,6 +60,7 @@ class SpotifyConnection(Singleton):
             client_secret=secrets.client_secret,
             redirect_uri=secrets.redirect_uri,
             scope=secrets.scope,
+            cache_path=str(PROJECT_DIR / ".cache"),
         )))
 
 
