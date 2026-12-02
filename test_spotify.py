@@ -1,3 +1,4 @@
+import time
 from dotenv import load_dotenv
 import os
 from typing import Optional
@@ -40,9 +41,51 @@ def test_spotify_playback():
     results = sp.search(q='Bohemian Rhapsody', type='track', limit=1)
     track = results['tracks']['items'][0]
     print(f"Playing track: {track['name']} by {track['artists'][0]['name']}")
-    sp.start_playback(device_id=computer['id'], uris=[track['uri']])
+    sp.start_playback(
+        device_id=computer['id'],
+        context_uri=track['album']['uri'],
+        offset={'uri': track['uri']},
+    )
+
+def test_spotify_controls():
+    """
+    Test Spotify playback controls by pausing and resuming playback."""
+
+    print("Pause.")
+    sp.pause_playback()
+    time.sleep(2)
+
+    print("Resume.")
+    sp.start_playback()
+    time.sleep(2)
+
+    print("Next track.")
+    sp.next_track()
+    time.sleep(2)
+
+    print("Previous track.")
+    sp.previous_track()
+    time.sleep(2)
+
+    playback = sp.current_playback()
+    if not playback:
+        print("Nothing playing, skipping volume test.")
+        return
+    
+    current = playback['device']['volume_percent']
+    print(f"Current volume: {current}%")
+
+    new_volume = max(0, current - 20)
+    print("Volume down.", new_volume)
+    sp.volume(new_volume)
+    time.sleep(2)
+
+    print("Volume back to:", current)
+    sp.volume(current)
 
 
 if __name__ == "__main__":
     test_spotify_connection()
     test_spotify_playback()
+    time.sleep(3)
+    test_spotify_controls()
