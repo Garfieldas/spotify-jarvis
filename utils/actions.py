@@ -1,6 +1,4 @@
-"""What Jarvis does for each command. Every action takes (cmd, old_volume)."""
-
-from typing import Optional
+"""What Jarvis does for each command. Every action takes the parsed Command."""
 
 from . import spotify_control as spotify
 from .audio import play_sound
@@ -9,7 +7,7 @@ from .config import SoundParams, SpotifyParams
 from .spotify_search import find
 
 
-def play(cmd: Command, old_volume: Optional[int]):
+def play(cmd: Command):
     found = find(cmd)
     if found is None:
         print(f"Couldn't find anything for {cmd.query!r}")
@@ -24,49 +22,42 @@ def play(cmd: Command, old_volume: Optional[int]):
         print(f"Playing: {item['name']} - {item['artists'][0]['name']}")
 
 
-def pause(cmd: Command, old_volume: Optional[int]):
+def pause(cmd: Command):
     spotify.pause()
     print("Paused")
 
 
-def resume(cmd: Command, old_volume: Optional[int]):
+def resume(cmd: Command):
     spotify.resume()
     print("Resumed")
 
 
-def next_track(cmd: Command, old_volume: Optional[int]):
+def next_track(cmd: Command):
     spotify.next_track()
     print("Next track")
 
 
-def previous_track(cmd: Command, old_volume: Optional[int]):
+def previous_track(cmd: Command):
     spotify.previous_track()
     print("Previous track")
 
 
-def current_volume(old_volume: Optional[int]) -> int:
-    """The volume from before Jarvis turned the music down."""
-    if old_volume is not None:
-        return old_volume
-    return spotify.get_volume() or 50
-
-
-def volume_up(cmd: Command, old_volume: Optional[int]):
-    new = spotify.set_volume(current_volume(old_volume) + SpotifyParams.get().volume_step)
+def volume_up(cmd: Command):
+    new = spotify.change_volume(SpotifyParams.get().volume_step)
     print(f"Volume: {new}%")
 
 
-def volume_down(cmd: Command, old_volume: Optional[int]):
-    new = spotify.set_volume(current_volume(old_volume) - SpotifyParams.get().volume_step)
+def volume_down(cmd: Command):
+    new = spotify.change_volume(-SpotifyParams.get().volume_step)
     print(f"Volume: {new}%")
 
 
-def volume_set(cmd: Command, old_volume: Optional[int]):
+def volume_set(cmd: Command):
     new = spotify.set_volume(cmd.value)
     print(f"Volume: {new}%")
 
 
-def unknown(cmd: Command, old_volume: Optional[int]):
+def unknown(cmd: Command):
     print("Sorry, I don't know that command.")
     play_sound(SoundParams.get().error)
 
@@ -83,5 +74,5 @@ ACTIONS = {
 }
 
 
-def run_action(cmd: Command, old_volume: Optional[int]):
-    ACTIONS.get(cmd.action, unknown)(cmd, old_volume)
+def run_action(cmd: Command):
+    ACTIONS.get(cmd.action, unknown)(cmd)

@@ -94,6 +94,14 @@ def set_volume(percent: int) -> int:
     return percent
 
 
+def change_volume(step: int) -> int:
+    """Raise or lower the volume by step. Starts from the middle if Spotify reports no volume."""
+    current = get_volume()
+    if current is None:
+        current = 50
+    return set_volume(current + step)
+
+
 def duck() -> Optional[int]:
     """Turn the music down while Jarvis listens. Returns the old volume, or None if nothing was playing."""
     try:

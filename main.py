@@ -32,7 +32,7 @@ def handle_command(whisper, vad, audio_queue):
     cmd = parse(text)
     print(f"You said: {text!r} -> {describe(cmd)}")
     try:
-        run_action(cmd, old_volume)
+        run_action(cmd)
     except Exception as error:
         print("Spotify error:", error)
         play_sound(SoundParams.get().error)
