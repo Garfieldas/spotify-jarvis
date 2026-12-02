@@ -46,6 +46,7 @@ def main():
     spotify.get_device_id()
 
     stream, audio_queue = start_microphone()
+    play_sound(SoundParams.get().startup)
     print("\nReady! Say 'Hey Jarvis' (Ctrl+C to stop)")
     try:
         while True:

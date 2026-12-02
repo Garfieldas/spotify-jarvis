@@ -3,10 +3,13 @@
 import os
 from dataclasses import dataclass
 from functools import cache
+from pathlib import Path
 
 import spotipy
 from dotenv import load_dotenv
 from spotipy.oauth2 import SpotifyOAuth
+
+PROJECT_DIR = Path(__file__).resolve().parent.parent
 
 
 class Singleton:
@@ -125,5 +128,6 @@ class WhisperParams(Singleton):
 @dataclass(frozen=True)
 class SoundParams(Singleton):
     """Feedback sounds."""
+    startup: str = str(PROJECT_DIR / "sounds" / "startup.mp3")
     heard: str = "/System/Library/Sounds/Tink.aiff"
     error: str = "/System/Library/Sounds/Basso.aiff"
