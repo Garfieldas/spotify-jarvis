@@ -10,12 +10,12 @@ from test_spotify import sp
 
 SAMPLE_RATE = 16000
 CHUNK = 1280
-THRESHOLD = 0.15  # very sensitive, so it hears you quietly over music...
-CONFIRM_HITS = 2  # ...but needs this many hits close together, to avoid false triggers
-CONFIRM_WINDOW = 6  # within this many chunks (6 x 80 ms = ~0.5 s)
-COOLDOWN = 2.0    # seconds the music stays quiet after "Hey Jarvis"
-GAIN = 3.0        # boost quiet mic audio before checking it (1.0 = no boost)
-DUCK_VOLUME = 20  # Spotify volume (%) while Jarvis is listening to you
+THRESHOLD = 0.15
+CONFIRM_HITS = 2
+CONFIRM_WINDOW = 6
+COOLDOWN = 2.0
+GAIN = 3.0
+DUCK_VOLUME = 20
 BEEP_SOUND = "/System/Library/Sounds/Tink.aiff"
 
 
@@ -65,9 +65,9 @@ def load_wakeword_model() -> Model:
 
 def listen_for_wakeword(model: Model, stream: sd.InputStream) -> float:
     """Block until 'Hey Jarvis' is heard. Returns the best detection score."""
-    recent = []  # scores of the last CONFIRM_WINDOW chunks
+    recent = []
     while True:
-        audio, _overflowed = stream.read(CHUNK)
+        audio, overflowed = stream.read(CHUNK)
         scores = model.predict(boost(audio.flatten()))
         recent.append(scores["hey_jarvis"])
         recent = recent[-CONFIRM_WINDOW:]

@@ -1,4 +1,4 @@
-"""Turn transcribed text (e.g. "Play Queen.") into a command Jarvis can run."""
+"""Turn transcribed text into a Command."""
 
 import re
 from dataclasses import dataclass
@@ -7,18 +7,28 @@ from typing import Optional, Union
 
 @dataclass
 class Command:
-    # one of: play, pause, resume, next, previous,
-    #         volume_up, volume_down, volume_set, unknown
     action: str
-    value: Union[str, int, None] = None   # song/artist for play, % for volume_set
-    prefer_artist: bool = False           # "play some queen" / "play music by queen"
-    artist: Optional[str] = None          # "play yellow by coldplay" -> "coldplay"
-    query: Optional[str] = None           # full text after "play", e.g. "yellow by coldplay"
+    value: Union[str, int, None] = None
+    prefer_artist: bool = False
+    artist: Optional[str] = None
+    query: Optional[str] = None
 
 
-# "<song> by <artist>" / "<song> from <artist>"
-ARTIST_SEPARATOR = re.compile(r"^(?P<song>.+) (?:by|from) (?P<artist>.+)$")
+SIMPLE_COMMANDS = {
+    "pause": ("pause", "stop"),
+    "resume": ("resume", "continue", "unpause", "keep playing"),
+    "next": ("next", "skip"),
+    "previous": ("previous", "go back", "back", "last song", "play previous", "play the previous"),
+}
 
+EXACT_COMMANDS = {
+    "play": "resume",
+    "play music": "resume",
+}
+
+VOLUME_WORDS = ("volume", "louder", "quieter", "turn it", "turn up", "turn down")
+VOLUME_UP_WORDS = ("up", "louder", "raise", "increase", "higher")
+VOLUME_DOWN_WORDS = ("down", "quieter", "lower", "decrease", "softer")
 
 WORD_NUMBERS = {
     "zero": 0, "ten": 10, "twenty": 20, "thirty": 30, "forty": 40,
@@ -26,21 +36,35 @@ WORD_NUMBERS = {
     "hundred": 100, "max": 100, "maximum": 100,
 }
 
-# words people (or Whisper) put in front of the real command
-FILLER_START = r"^(hey |ok |okay )?(jarvis |travis |service )?(please |can you |could you )?"
+ARTIST_PREFIXES = ("some music by ", "music by ", "songs by ", "something by ", "artist ", "some ")
+SONG_PREFIXES = ("the song ", "song ")
+ARTIST_SEPARATOR = re.compile(r"^(?P<song>.+) (?:by|from) (?P<artist>.+)$")
+FILLER_START = re.compile(r"^(hey |ok |okay )?(jarvis |travis |service )?(please |can you |could you )?")
+FILLER_END = re.compile(r" (please|on spotify)$")
 
 
 def clean(text: str) -> str:
-    """'Hey Jarvis, Play Queen!' -> 'play queen'"""
+    """Lowercase, drop punctuation and filler words like 'hey jarvis' and 'please'."""
     text = text.lower().replace("%", " percent")
-    text = re.sub(r"[^a-z0-9' ]", " ", text)       # drop punctuation
+    text = re.sub(r"[^a-z0-9' ]", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
-    text = re.sub(FILLER_START, "", text).strip()
-    text = re.sub(r" (please|on spotify)$", "", text)
-    return text
+    text = FILLER_START.sub("", text).strip()
+    return FILLER_END.sub("", text)
 
 
-def _find_number(text: str) -> Optional[int]:
+def has_word(text: str, words: tuple) -> bool:
+    return any(re.search(rf"\b{word}\b", text) for word in words)
+
+
+def strip_prefix(text: str, prefixes: tuple) -> tuple[str, bool]:
+    """Remove the first matching prefix. Returns the text and whether one was removed."""
+    for prefix in prefixes:
+        if text.startswith(prefix):
+            return text[len(prefix):], True
+    return text, False
+
+
+def find_number(text: str) -> Optional[int]:
     match = re.search(r"\b(\d{1,3})\b", text)
     if match:
         return int(match.group(1))
@@ -50,67 +74,50 @@ def _find_number(text: str) -> Optional[int]:
     return None
 
 
+def parse_volume(text: str) -> Optional[Command]:
+    if not ("volume" in text or text.startswith(VOLUME_WORDS)):
+        return None
+    number = find_number(text)
+    if number is not None and "volume" in text:
+        return Command("volume_set", max(0, min(100, number)))
+    if has_word(text, VOLUME_UP_WORDS):
+        return Command("volume_up")
+    if has_word(text, VOLUME_DOWN_WORDS):
+        return Command("volume_down")
+    return None
+
+
+def parse_simple(text: str) -> Optional[Command]:
+    if text in EXACT_COMMANDS:
+        return Command(EXACT_COMMANDS[text])
+    for action, starts in SIMPLE_COMMANDS.items():
+        if text.startswith(starts):
+            return Command(action)
+    return None
+
+
+def parse_play(text: str) -> Optional[Command]:
+    if not text.startswith("play "):
+        return None
+    query, prefer_artist = strip_prefix(text[len("play "):], ARTIST_PREFIXES)
+    query, removed = strip_prefix(query, SONG_PREFIXES)
+    if not query:
+        return None
+    if prefer_artist:
+        return Command("play", query, prefer_artist=True, query=query)
+    match = ARTIST_SEPARATOR.match(query)
+    if match:
+        return Command("play", match["song"], artist=match["artist"], query=query)
+    return Command("play", query, query=query)
+
+
+PARSERS = (parse_volume, parse_simple, parse_play)
+
+
 def parse(text: str) -> Command:
-    t = clean(text)
-    if not t:
-        return Command("unknown")
-
-    # --- volume ---
-    if "volume" in t or t.startswith(("louder", "quieter", "turn it", "turn up", "turn down")):
-        number = _find_number(t)
-        if number is not None and "volume" in t:
-            return Command("volume_set", max(0, min(100, number)))
-        if re.search(r"\b(up|louder|raise|increase|higher)\b", t):
-            return Command("volume_up")
-        if re.search(r"\b(down|quieter|lower|decrease|softer)\b", t):
-            return Command("volume_down")
-
-    # --- simple controls ---
-    if t.startswith(("pause", "stop")):
-        return Command("pause")
-    if t.startswith(("resume", "continue", "unpause", "keep playing")) or t in ("play", "play music"):
-        return Command("resume")
-    if t.startswith(("next", "skip")):
-        return Command("next")
-    if t.startswith(("previous", "go back", "back", "last song", "play previous", "play the previous")):
-        return Command("previous")
-
-    # --- play something ---
-    if t.startswith("play "):
-        query = t[len("play "):]
-        prefer_artist = False
-        for prefix in ("some music by ", "music by ", "songs by ", "something by ", "artist ", "some "):
-            if query.startswith(prefix):
-                query = query[len(prefix):]
-                prefer_artist = True
-                break
-        for prefix in ("the song ", "song "):
-            if query.startswith(prefix):
-                query = query[len(prefix):]
-                break
-        if not query:
-            return Command("unknown", t)
-        if prefer_artist:
-            return Command("play", query, prefer_artist=True, query=query)
-
-        # split on the LAST "by"/"from": "stand by me by ben e king" -> "stand by me" + "ben e king"
-        # (the regex's greedy song part makes it pick the last one)
-        match = ARTIST_SEPARATOR.match(query)
-        if match:
-            return Command("play", match["song"], artist=match["artist"], query=query)
-        return Command("play", query, query=query)
-
-    return Command("unknown", t)
-
-
-if __name__ == "__main__":
-    # quick self-test: python -m utils.commands
-    examples = [
-        "Play Bohemian Rhapsody.", "Hey Jarvis, play Queen!", "Play some Daft Punk",
-        "Play Yellow by Coldplay", "Play Yellow from Coldplay", "Play Stand By Me",
-        "Play Stand by me by Ben E King", "Play the song Fix You by Cold Play", "Pause.", "Stop the music", "Resume", "Play",
-        "Next song", "Skip.", "Previous.", "Go back", "Volume up", "Turn it down",
-        "Volume 50", "Set the volume to 30%", "Volume fifty", "What's the weather?",
-    ]
-    for example in examples:
-        print(f"{example!r:32} -> {parse(example)}")
+    cleaned = clean(text)
+    for parser in PARSERS:
+        command = parser(cleaned)
+        if command:
+            return command
+    return Command("unknown", cleaned)

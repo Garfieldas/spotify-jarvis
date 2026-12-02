@@ -34,7 +34,7 @@ def normalize(audio):
 
 def transcribe(model: WhisperModel, audio) -> str:
     """Turn recorded audio into text."""
-    segments, _info = model.transcribe(
+    segments, info = model.transcribe(
         normalize(audio),
         language="en",
         beam_size=5,
