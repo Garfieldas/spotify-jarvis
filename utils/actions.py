@@ -88,4 +88,9 @@ ACTIONS = {
 
 
 def run_action(cmd: Command):
-    ACTIONS.get(cmd.action, unknown)(cmd)
+    action = ACTIONS.get(cmd.action)
+    if action is None:
+        unknown(cmd)
+        return
+    play_sound(SoundParams.get().action)
+    action(cmd)

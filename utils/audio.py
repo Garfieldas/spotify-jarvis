@@ -6,7 +6,7 @@ import subprocess
 import numpy as np
 import sounddevice as sd
 
-from .config import AudioParams
+from .config import AudioParams, SoundParams
 
 
 def start_microphone() -> tuple[sd.InputStream, queue.Queue]:
@@ -45,6 +45,6 @@ def boost(audio: np.ndarray) -> np.ndarray:
     return (np.tanh(x * AudioParams.get().gain) * 32767).astype(np.int16)
 
 
-def play_sound(path: str):
-    """Play a macOS sound without waiting for it to finish."""
-    subprocess.Popen(["afplay", path])
+def play_sound(file_name: str):
+    """Play a sound from the sounds folder without waiting for it to finish."""
+    subprocess.Popen(["afplay", f"{SoundParams.get().DEFAULT_PATH}/{file_name}"])

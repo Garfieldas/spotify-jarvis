@@ -128,6 +128,8 @@ class WhisperParams(Singleton):
 @dataclass(frozen=True)
 class SoundParams(Singleton):
     """Feedback sounds."""
-    startup: str = str(PROJECT_DIR / "sounds" / "startup.mp3")
-    heard: str = "/System/Library/Sounds/Tink.aiff"
-    error: str = "/System/Library/Sounds/Basso.aiff"
+    DEFAULT_PATH: str = str(PROJECT_DIR / "sounds")
+    startup: str = "startup.mp3"
+    heard: str = "voice_listen.mp3"
+    action: str = "action.mp3"
+    error: str = "error.mp3"
