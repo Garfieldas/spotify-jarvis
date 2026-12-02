@@ -6,21 +6,25 @@ import sounddevice as sd
 import openwakeword.utils
 from openwakeword.model import Model
 
-from test_spotify import sp  # the logged-in Spotify client
+from test_spotify import sp
 
 SAMPLE_RATE = 16000
 CHUNK = 1280
-THRESHOLD = 0.3   # lower = triggers more easily
+THRESHOLD = 0.15  # very sensitive, so it hears you quietly over music...
+CONFIRM_HITS = 2  # ...but needs this many hits close together, to avoid false triggers
+CONFIRM_WINDOW = 6  # within this many chunks (6 x 80 ms = ~0.5 s)
 COOLDOWN = 2.0    # seconds the music stays quiet after "Hey Jarvis"
-GAIN = 4.0        # boost quiet mic audio before checking it (1.0 = no boost)
+GAIN = 3.0        # boost quiet mic audio before checking it (1.0 = no boost)
 DUCK_VOLUME = 20  # Spotify volume (%) while Jarvis is listening to you
 BEEP_SOUND = "/System/Library/Sounds/Tink.aiff"
 
 
 def boost(audio: np.ndarray) -> np.ndarray:
-    """Make the mic louder, without overflowing the int16 range."""
-    louder = audio.astype(np.float32) * GAIN
-    return np.clip(louder, -32768, 32767).astype(np.int16)
+    """Make the mic louder. Loud parts (music) are rounded off smoothly
+    (tanh) instead of hard-clipped, so they don't distort and drown you out."""
+    x = audio.astype(np.float32) / 32768.0
+    louder = np.tanh(x * GAIN)
+    return (louder * 32767).astype(np.int16)
 
 
 def beep():
@@ -60,14 +64,18 @@ def load_wakeword_model() -> Model:
 
 
 def listen_for_wakeword(model: Model, stream: sd.InputStream) -> float:
-    """Block until 'Hey Jarvis' is heard. Returns the detection score."""
+    """Block until 'Hey Jarvis' is heard. Returns the best detection score."""
+    recent = []  # scores of the last CONFIRM_WINDOW chunks
     while True:
         audio, _overflowed = stream.read(CHUNK)
         scores = model.predict(boost(audio.flatten()))
-        score = scores["hey_jarvis"]
-        if score >= THRESHOLD:
+        recent.append(scores["hey_jarvis"])
+        recent = recent[-CONFIRM_WINDOW:]
+
+        hits = sum(1 for s in recent if s >= THRESHOLD)
+        if hits >= CONFIRM_HITS:
             model.reset()
-            return score
+            return max(recent)
 
 
 if __name__ == "__main__":
@@ -85,10 +93,10 @@ if __name__ == "__main__":
                 old_volume = duck_spotify()
                 print(f"Wake word detected! (score {score:.2f})")
 
-                time.sleep(COOLDOWN)  # later: record your command here
+                time.sleep(COOLDOWN)
 
                 restore_spotify(old_volume)
-                stream.read(stream.read_available)  # drop audio from the pause
+                stream.read(stream.read_available)
                 print("Listening again...")
         except KeyboardInterrupt:
             print("\nStopped.")
