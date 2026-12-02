@@ -54,6 +54,10 @@ def play_track(track: dict):
                                     offset={"uri": track["uri"]})
 
 
+def add_to_queue(track: dict):
+    spotify_client().add_to_queue(track["uri"], device_id=get_active_device_id())
+
+
 def play_artist(artist: dict):
     spotify_client().start_playback(device_id=get_device_id(), context_uri=artist["uri"])
 

@@ -118,7 +118,7 @@ class WhisperParams(Singleton):
     beam_size: int = 5
     command_hint: str = (
         "Voice commands for Spotify: play, pause, resume, next, previous, "
-        "volume up, volume down, volume 50."
+        "add to queue, volume up, volume down, volume 50."
     )
 
 

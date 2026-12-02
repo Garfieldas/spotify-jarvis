@@ -24,6 +24,8 @@ SIMPLE_COMMANDS = {
 EXACT_COMMANDS = {
     "play": "resume",
     "play music": "resume",
+    "play next": "next",
+    "play next song": "next",
 }
 
 VOLUME_WORDS = ("volume", "louder", "quieter", "turn it", "turn up", "turn down")
@@ -38,6 +40,12 @@ WORD_NUMBERS = {
 
 ARTIST_PREFIXES = ("some music by ", "music by ", "songs by ", "something by ", "artist ", "some ")
 SONG_PREFIXES = ("the song ", "song ")
+QUEUE_WORD = r"(?:queue|cue|q|que)"
+QUEUE_PATTERNS = (
+    re.compile(rf"^(?:add|put) (?P<query>.+?) (?:to|in|on|into) (?:the |my )?{QUEUE_WORD}$"),
+    re.compile(rf"^{QUEUE_WORD}(?: up)? (?P<query>.+)$"),
+    re.compile(r"^play (?P<query>.+) next$"),
+)
 ARTIST_SEPARATOR = re.compile(r"^(?P<song>.+) (?:by|from) (?P<artist>.+)$")
 FILLER_START = re.compile(r"^(hey |ok |okay )?(jarvis |travis |service )?(please |can you |could you )?")
 FILLER_END = re.compile(r" (please|on spotify)$")
@@ -96,22 +104,35 @@ def parse_simple(text: str) -> Optional[Command]:
     return None
 
 
-def parse_play(text: str) -> Optional[Command]:
-    if not text.startswith("play "):
-        return None
-    query, prefer_artist = strip_prefix(text[len("play "):], ARTIST_PREFIXES)
+def song_command(action: str, query: str) -> Optional[Command]:
+    """Build a Command for a song, artist, or 'song by artist'."""
+    query, prefer_artist = strip_prefix(query, ARTIST_PREFIXES)
     query, removed = strip_prefix(query, SONG_PREFIXES)
     if not query:
         return None
     if prefer_artist:
-        return Command("play", query, prefer_artist=True, query=query)
+        return Command(action, query, prefer_artist=True, query=query)
     match = ARTIST_SEPARATOR.match(query)
     if match:
-        return Command("play", match["song"], artist=match["artist"], query=query)
-    return Command("play", query, query=query)
+        return Command(action, match["song"], artist=match["artist"], query=query)
+    return Command(action, query, query=query)
 
 
-PARSERS = (parse_volume, parse_simple, parse_play)
+def parse_queue(text: str) -> Optional[Command]:
+    for pattern in QUEUE_PATTERNS:
+        match = pattern.match(text)
+        if match:
+            return song_command("queue", match["query"])
+    return None
+
+
+def parse_play(text: str) -> Optional[Command]:
+    if not text.startswith("play "):
+        return None
+    return song_command("play", text[len("play "):])
+
+
+PARSERS = (parse_volume, parse_simple, parse_queue, parse_play)
 
 
 def parse(text: str) -> Command:

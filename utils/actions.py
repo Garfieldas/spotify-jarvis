@@ -4,7 +4,7 @@ from . import spotify_control as spotify
 from .audio import play_sound
 from .commands import Command
 from .config import SoundParams, SpotifyParams
-from .spotify_search import find
+from .spotify_search import find, search_tracks
 
 
 def play(cmd: Command):
@@ -20,6 +20,18 @@ def play(cmd: Command):
     else:
         spotify.play_track(item)
         print(f"Playing: {item['name']} - {item['artists'][0]['name']}")
+
+
+def queue(cmd: Command):
+    found = find(cmd)
+    kind, item = found if found else (None, None)
+    track = search_tracks(f"artist:{item['name']}")[0] if kind == "artist" else item
+    if track is None:
+        print(f"Couldn't find anything for {cmd.query!r}")
+        play_sound(SoundParams.get().error)
+        return
+    spotify.add_to_queue(track)
+    print(f"Queued: {track['name']} - {track['artists'][0]['name']}")
 
 
 def pause(cmd: Command):
@@ -64,6 +76,7 @@ def unknown(cmd: Command):
 
 ACTIONS = {
     "play": play,
+    "queue": queue,
     "pause": pause,
     "resume": resume,
     "next": next_track,
