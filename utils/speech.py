@@ -7,8 +7,8 @@ import numpy as np
 from faster_whisper import WhisperModel
 from openwakeword.vad import VAD
 
-from .audio import boost, read_chunk
-from .config import AudioParams, RecordingParams, WhisperParams
+from .audio import boost, clear_microphone, play_sound, read_chunk
+from .config import AudioParams, RecordingParams, SoundParams, WhisperParams
 
 
 def load_vad() -> VAD:
@@ -61,14 +61,22 @@ def normalize(audio: np.ndarray) -> np.ndarray:
     return x * (0.9 / peak) if peak > 0.001 else x
 
 
-def transcribe(whisper: WhisperModel, audio: np.ndarray) -> str:
+def transcribe(whisper: WhisperModel, audio: np.ndarray, hint: Optional[str] = None) -> str:
     params = WhisperParams.get()
     segments, info = whisper.transcribe(
         normalize(audio),
         language="en",
         beam_size=params.beam_size,
-        initial_prompt=params.command_hint,
+        initial_prompt=hint or params.command_hint,
         vad_filter=True,
         condition_on_previous_text=False,
     )
     return " ".join(segment.text for segment in segments).strip()
+
+
+def listen(whisper: WhisperModel, vad: VAD, audio_queue: queue.Queue, hint: Optional[str] = None) -> str:
+    """Record and transcribe one reply. Returns "" if nothing was said."""
+    clear_microphone(audio_queue)
+    play_sound(SoundParams.get().heard)
+    audio = record_command(vad, audio_queue)
+    return transcribe(whisper, audio, hint) if audio is not None else ""

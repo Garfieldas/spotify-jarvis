@@ -47,6 +47,8 @@ QUEUE_PATTERNS = (
     re.compile(r"^play (?P<query>.+) next$"),
 )
 ARTIST_SEPARATOR = re.compile(r"^(?P<song>.+) (?:by|from) (?P<artist>.+)$")
+YES_WORDS = ("yes", "yeah", "yep", "yup", "sure", "do it", "play it", "correct", "right", "ok", "okay")
+NO_WORDS = ("no", "nope", "nah", "cancel", "wrong", "stop", "don't", "not")
 FILLER_START = re.compile(r"^(hey |ok |okay )?(jarvis |travis |service )?(please |can you |could you )?")
 FILLER_END = re.compile(r" (please|on spotify)$")
 
@@ -142,3 +144,9 @@ def parse(text: str) -> Command:
         if command:
             return command
     return Command("unknown", cleaned)
+
+
+def parse_answer(text: str) -> bool:
+    """True only for a clear yes; anything else counts as no."""
+    cleaned = clean(text)
+    return has_word(cleaned, YES_WORDS) and not has_word(cleaned, NO_WORDS)

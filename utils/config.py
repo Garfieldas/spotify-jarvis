@@ -124,6 +124,7 @@ class WhisperParams(Singleton):
         "Voice commands for Spotify: play, pause, resume, next, previous, "
         "add to queue, volume up, volume down, volume 50."
     )
+    answer_hint: str = "Yes or no."
 
 
 @dataclass(frozen=True)
@@ -134,3 +135,17 @@ class SoundParams(Singleton):
     heard: str = "voice_listen.mp3"
     action: str = "action.mp3"
     error: str = "error.mp3"
+
+
+@dataclass(frozen=True)
+class VoiceParams(Singleton):
+    """How Jarvis talks back."""
+    voice: str = "Daniel"
+    rate: int = 185
+    confirm: bool = True
+    track_question: str = "{name} by {artist}?"
+    artist_question: str = "{name}, the artist?"
+    playing: str = "Playing."
+    queued: str = "Added to the queue."
+    cancelled: str = "Never mind."
+    not_found: str = "Sorry, I couldn't find that."

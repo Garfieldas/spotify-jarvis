@@ -6,7 +6,7 @@ import subprocess
 import numpy as np
 import sounddevice as sd
 
-from .config import AudioParams, SoundParams
+from .config import AudioParams, SoundParams, VoiceParams
 
 
 def start_microphone() -> tuple[sd.InputStream, queue.Queue]:
@@ -48,3 +48,9 @@ def boost(audio: np.ndarray) -> np.ndarray:
 def play_sound(file_name: str):
     """Play a sound from the sounds folder without waiting for it to finish."""
     subprocess.Popen(["afplay", f"{SoundParams.get().DEFAULT_PATH}/{file_name}"])
+
+
+def speak(text: str):
+    """Say text out loud in Jarvis's voice and wait until he is done."""
+    params = VoiceParams.get()
+    subprocess.run(["say", "-v", params.voice, "-r", str(params.rate), text])
